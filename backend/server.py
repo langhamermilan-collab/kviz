@@ -1,4 +1,5 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -147,6 +148,28 @@ def public_state(g: Dict[str, Any], for_host: bool, requester_player_id: Optiona
 @api_router.get("/")
 async def root():
     return {"message": "Quiz API ready"}
+
+# Static template files for download
+TEMPLATES_DIR = Path("/app/templates")
+ALLOWED_TEMPLATES = {
+    "sablona-prazdna.json": "application/json",
+    "sablona-prazdna.csv": "text/csv",
+    "priklad-vyplneny.json": "application/json",
+    "NAVOD.md": "text/markdown",
+}
+
+@api_router.get("/templates/{filename}")
+async def download_template(filename: str):
+    if filename not in ALLOWED_TEMPLATES:
+        raise HTTPException(404, "Template not found")
+    path = TEMPLATES_DIR / filename
+    if not path.exists():
+        raise HTTPException(404, "Template file missing")
+    return FileResponse(
+        path,
+        media_type=ALLOWED_TEMPLATES[filename],
+        filename=filename,
+    )
 
 @api_router.post("/games")
 async def create_game(payload: CreateGameIn):

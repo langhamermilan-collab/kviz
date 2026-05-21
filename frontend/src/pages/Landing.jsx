@@ -3,7 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { createGame, joinGame } from "@/lib/api";
 import { SAMPLE_QUIZ } from "@/lib/sample";
-import { Sparkles, Users, Upload, FileJson, PlayCircle } from "lucide-react";
+import { Sparkles, Users, Upload, FileJson, PlayCircle, Download } from "lucide-react";
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
 const Header = () => (
   <header className="border-b-2 border-[#1A1A1A] bg-white">
@@ -134,6 +136,26 @@ const CreateCard = ({ onCreated }) => {
           <p><strong>Obrázky</strong>: pole <code>image</code> musí být veřejná URL (např. odkaz z imgur.com nebo jakékoli hostované URL na .png/.jpg).</p>
         </div>
       </details>
+
+      <div className="border-t-2 border-dashed border-[#1A1A1A] pt-4">
+        <div className="text-xs font-bold uppercase tracking-wider text-[#4D4D4D] mb-2 flex items-center gap-2">
+          <Download className="w-4 h-4" /> Stáhnout šablony
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <a href={`${BACKEND_URL}/api/templates/sablona-prazdna.json`} download className="brutal-btn bg-white text-xs py-2" data-testid="download-blank-json">
+            <Download className="w-3.5 h-3.5" /> Prázdná šablona (JSON)
+          </a>
+          <a href={`${BACKEND_URL}/api/templates/sablona-prazdna.csv`} download className="brutal-btn bg-white text-xs py-2" data-testid="download-blank-csv">
+            <Download className="w-3.5 h-3.5" /> Prázdná šablona (CSV)
+          </a>
+          <a href={`${BACKEND_URL}/api/templates/priklad-vyplneny.json`} download className="brutal-btn bg-[#FFF9A6] text-xs py-2" data-testid="download-example-json">
+            <Download className="w-3.5 h-3.5" /> Vyplněný příklad (JSON)
+          </a>
+          <a href={`${BACKEND_URL}/api/templates/NAVOD.md`} download className="brutal-btn bg-[#9BF6FF] text-xs py-2" data-testid="download-readme">
+            <Download className="w-3.5 h-3.5" /> Návod (MD)
+          </a>
+        </div>
+      </div>
     </div>
   );
 };
