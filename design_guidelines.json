@@ -1,0 +1,93 @@
+{
+  "theme": "LIGHT",
+  "archetype": "Archetype 3 (Pastel & Soft) + Neo-Brutalism Variant",
+  "domain": "Party Multiplayer Quiz Game",
+  "typography": {
+    "headings": {
+      "font": "Cabinet Grotesk, Outfit, or Bebas Neue",
+      "style": "Oversized, ultra-bold, tightly tracked (tracking-tighter).",
+      "h1": "text-5xl md:text-6xl+ font-black tracking-tighter uppercase",
+      "h2": "text-3xl md:text-4xl font-bold tracking-tight",
+      "h3": "text-2xl font-bold"
+    },
+    "body": {
+      "font": "Work Sans, Figtree, or Nunito",
+      "style": "Highly legible, geometric.",
+      "base": "text-base md:text-lg leading-relaxed font-medium"
+    },
+    "mono": {
+      "font": "Space Mono, JetBrains Mono, or Roboto Mono",
+      "style": "Used for join codes, player counts, scores, and timers.",
+      "base": "text-2xl md:text-4xl font-bold tracking-widest uppercase"
+    }
+  },
+  "color_palette": {
+    "base": {
+      "background": "#FFF9A6",
+      "surface": "#FFFFFF",
+      "surface_alt": "#F4F4F5"
+    },
+    "text": {
+      "primary": "#1A1A1A",
+      "secondary": "#4D4D4D"
+    },
+    "borders": {
+      "heavy": "#1A1A1A",
+      "light": "#333333"
+    },
+    "accents": {
+      "primary_action": "#FF5C5C",
+      "secondary_action": "#A6FFD3",
+      "tertiary": "#9BF6FF",
+      "warning": "#FFB703",
+      "success": "#4CAF50"
+    }
+  },
+  "spacing_and_layout": {
+    "strategy": "Generous Spacing Philosophy. Oversized touch targets for fast-paced game environment.",
+    "grids": {
+      "lobby": "grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 (Bento-style player cards)",
+      "answers": "grid-cols-1 md:grid-cols-2 gap-6 (Large tappable blocks for A/B/C/D)"
+    },
+    "containers": "p-6 to p-12 for main cards. Containers must have 2px borders and hard solid shadows."
+  },
+  "component_guidelines": {
+    "buttons": "Strip out default Shadcn subtle shadows. Apply Neo-Brutalist styles: `border-2 border-[#1A1A1A] bg-[accent-color] text-[#1A1A1A] font-bold shadow-[4px_4px_0px_#1A1A1A] hover:-translate-y-1 hover:shadow-[6px_6px_0px_#1A1A1A] active:translate-y-1 active:shadow-[0px_0px_0px_#1A1A1A] transition-all`.",
+    "cards": "Use for questions, host panels, and player results. Standardize on `bg-white border-2 border-[#1A1A1A] rounded-xl shadow-[8px_8px_0px_#1A1A1A] p-8`.",
+    "inputs": "For text answers and join codes: `border-2 border-[#1A1A1A] rounded-md bg-white focus:ring-0 focus:border-[#1A1A1A] focus:shadow-[4px_4px_0px_#1A1A1A] text-xl p-4 h-auto`.",
+    "join_code_display": "Massive block, visually isolated. E.g. `bg-[#A6FFD3] border-4 border-[#1A1A1A] p-8 text-center text-6xl font-mono tracking-[0.5em]`."
+  },
+  "motion_and_interactions": {
+    "feedback": "Crucial for game feel. Correct answers get a scale-up pop (e.g. `scale-105 bg-success transition-transform`), wrong answers get a quick shake effect.",
+    "hover_states": "Hard brutalist presses. Shadow offset reduces to 0 when clicked/active.",
+    "transitions": "Keep transitions fast (`duration-150` or `duration-200`) so the game doesn't feel sluggish."
+  },
+  "media_and_assets": {
+    "images": [
+      {
+        "url": "https://static.prod-images.emergentagent.com/jobs/3fdc4a8b-b537-4b6c-8309-faba3d959c18/images/5a180addd7f2df29162dced4b57466a19815d47ad7d1ddb493c7fb93a692ccdc.png",
+        "category": "background",
+        "description": "3D playful pastel blobs abstract background. Use behind the landing screen, host dashboard, or final leaderboard. Layer a white/yellow semi-transparent overlay (e.g., `bg-white/80` or `bg-[#FFF9A6]/90`) if used behind dense text content to maintain readability."
+      },
+      {
+        "url": "https://static.prod-images.emergentagent.com/jobs/3fdc4a8b-b537-4b6c-8309-faba3d959c18/images/74b9ef7eebe97bed9a933a643b0379c1f082d705e354ab1e77052d4fb7c314a6.png",
+        "category": "hero_illustration",
+        "description": "Flat vector illustration of players. Ideal for the main landing page ('Create Game' or 'Join Game' screen) as a central visual hook."
+      }
+    ],
+    "icons": "lucide-react"
+  },
+  "testing_attributes": {
+    "requirement": "All interactive elements MUST have `data-testid`.",
+    "format": "kebab-case, role-based",
+    "examples": ["data-testid='join-game-button'", "data-testid='room-code-input'", "data-testid='answer-option-a'"]
+  },
+  "instructions_to_main_agent": [
+    "Install required font libraries or use standard Google Fonts loading for Cabinet Grotesk/Outfit, Work Sans, and Space Mono.",
+    "Modify Shadcn UI components directly in their source files to replace the default 'Vercel-look' (subtle borders, soft shadows, rounded corners) with the Neo-Brutalist styles (thick borders, solid drop shadows).",
+    "Use distinct, vibrant background colors for the 4 multiple-choice options (e.g., Option A: Red, Option B: Blue, Option C: Yellow, Option D: Green) to mimic popular party quiz games like Kahoot.",
+    "Host/Moderator panel should use Shadcn Tables but with visible grid lines (`border-collapse`, `border-2 border-[#1A1A1A]`) to make manual grading of text answers ultra-clear.",
+    "Never use pure black #000000. Always use #1A1A1A for high-contrast borders and typography.",
+    "Ensure the layout strictly follows the `p-6` to `p-12` generous spacing rule, especially since players will interact via mobile or laptop rapidly."
+  ]
+}
