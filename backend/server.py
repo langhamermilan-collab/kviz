@@ -1,72 +1,372 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Query
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+import secrets
+import string
 import uuid
+from pathlib import Path
+from pydantic import BaseModel, Field
+from typing import List, Optional, Literal, Dict, Any
 from datetime import datetime, timezone
-
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# ---------- Models ----------
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+class QuestionIn(BaseModel):
+    type: Literal['mc', 'open', 'multi']
+    text: str
+    options: Optional[List[str]] = None  # for mc
+    correct: Optional[str] = None  # for mc: 'A' | 'B' ...
+    note: Optional[str] = None  # helper hint for host while grading (e.g. correct answer)
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class RoundIn(BaseModel):
+    title: Optional[str] = None
+    questions: List[QuestionIn]
 
-# Add your routes to the router instead of directly to app
+class CreateGameIn(BaseModel):
+    rounds: List[RoundIn]
+    title: Optional[str] = "Kvíz"
+
+class JoinIn(BaseModel):
+    nickname: str
+
+class AnswerIn(BaseModel):
+    token: str
+    round_index: int
+    question_index: int
+    answer: Any  # str for mc/open, list[str] for multi
+
+class HostActionIn(BaseModel):
+    host_token: str
+
+class HostNavigateIn(BaseModel):
+    host_token: str
+    question_index: int
+
+class GradeIn(BaseModel):
+    host_token: str
+    player_id: str
+    round_index: int
+    question_index: int
+    correct: bool
+
+# ---------- Helpers ----------
+
+def gen_code(length: int = 5) -> str:
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return ''.join(secrets.choice(alphabet) for _ in range(length))
+
+def gen_token() -> str:
+    return secrets.token_urlsafe(16)
+
+async def get_game(code: str) -> Dict[str, Any]:
+    g = await db.games.find_one({"code": code.upper()}, {"_id": 0})
+    if not g:
+        raise HTTPException(404, "Game not found")
+    return g
+
+def find_player(g: Dict[str, Any], token: str) -> Optional[Dict[str, Any]]:
+    for p in g.get("players", []):
+        if p.get("token") == token:
+            return p
+    return None
+
+def score_mc(round_data, answers) -> int:
+    """answers: list of {qIdx: ..., answer: ..., graded_correct: bool|None}"""
+    score = 0
+    for qi, q in enumerate(round_data["questions"]):
+        a = next((a for a in answers if a["question_index"] == qi), None)
+        if not a:
+            continue
+        if q["type"] == "mc":
+            if a.get("answer") and q.get("correct") and str(a["answer"]).strip().upper() == str(q["correct"]).strip().upper():
+                score += 1
+        else:
+            if a.get("graded_correct") is True:
+                score += 1
+    return score
+
+def public_state(g: Dict[str, Any], for_host: bool, requester_player_id: Optional[str] = None) -> Dict[str, Any]:
+    """Build a state response. Hide other players' answers from non-host until phase changes."""
+    out = {
+        "id": g["id"],
+        "code": g["code"],
+        "title": g.get("title"),
+        "phase": g["phase"],
+        "current_round": g["current_round"],
+        "current_question": g["current_question"],
+        "rounds_count": len(g["rounds"]),
+        "round_locked": g.get("round_locked", False),
+        "rounds": [
+            {
+                "title": r.get("title") or f"Kolo {i+1}",
+                "questions": [
+                    {
+                        "type": q["type"],
+                        "text": q["text"],
+                        "options": q.get("options"),
+                        # never expose 'correct' or 'note' to players. host gets full data.
+                        **({"correct": q.get("correct"), "note": q.get("note")} if for_host else {}),
+                    }
+                    for q in r["questions"]
+                ],
+            }
+            for i, r in enumerate(g["rounds"])
+        ],
+        "players": [
+            {
+                "id": p["id"],
+                "nickname": p["nickname"],
+                "total_score": p.get("total_score", 0),
+                "round_scores": p.get("round_scores", {}),
+                # Detailed answers visible to host always, and to player only for their own
+                **(
+                    {"answers": p.get("answers", [])}
+                    if for_host or p["id"] == requester_player_id
+                    else {"answered_count": sum(1 for a in p.get("answers", []) if a.get("round_index") == g["current_round"] and a.get("answer") not in [None, "", []])}
+                ),
+            }
+            for p in g.get("players", [])
+        ],
+    }
+    return out
+
+# ---------- Endpoints ----------
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Quiz API ready"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+@api_router.post("/games")
+async def create_game(payload: CreateGameIn):
+    if not payload.rounds:
+        raise HTTPException(400, "At least one round required")
+    # Generate unique code
+    code = gen_code()
+    while await db.games.find_one({"code": code}):
+        code = gen_code()
+    host_token = gen_token()
+    game = {
+        "id": str(uuid.uuid4()),
+        "code": code,
+        "host_token": host_token,
+        "title": payload.title or "Kvíz",
+        "rounds": [r.model_dump() for r in payload.rounds],
+        "current_round": 0,
+        "current_question": 0,
+        "phase": "lobby",
+        "round_locked": False,
+        "players": [],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.games.insert_one(game)
+    return {"id": game["id"], "code": code, "host_token": host_token}
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.post("/games/{code}/join")
+async def join_game(code: str, payload: JoinIn):
+    code = code.upper()
+    g = await get_game(code)
+    nickname = payload.nickname.strip()
+    if not nickname:
+        raise HTTPException(400, "Nickname required")
+    if any(p["nickname"].lower() == nickname.lower() for p in g.get("players", [])):
+        raise HTTPException(400, "Tato přezdívka už je obsazená")
+    if g["phase"] != "lobby":
+        raise HTTPException(400, "Hra už začala")
+    player = {
+        "id": str(uuid.uuid4()),
+        "token": gen_token(),
+        "nickname": nickname,
+        "answers": [],  # list of {round_index, question_index, answer, graded_correct: bool|None}
+        "round_scores": {},  # {round_index_str: score}
+        "total_score": 0,
+    }
+    await db.games.update_one({"code": code}, {"$push": {"players": player}})
+    return {"player_id": player["id"], "token": player["token"], "nickname": nickname}
 
-# Include the router in the main app
+@api_router.get("/games/{code}/state")
+async def get_state(code: str, token: Optional[str] = Query(None)):
+    code = code.upper()
+    g = await get_game(code)
+    if token and token == g["host_token"]:
+        return public_state(g, for_host=True)
+    if token:
+        p = find_player(g, token)
+        if not p:
+            raise HTTPException(401, "Invalid token")
+        return public_state(g, for_host=False, requester_player_id=p["id"])
+    return public_state(g, for_host=False)
+
+@api_router.post("/games/{code}/answer")
+async def submit_answer(code: str, payload: AnswerIn):
+    code = code.upper()
+    g = await get_game(code)
+    p = find_player(g, payload.token)
+    if not p:
+        raise HTTPException(401, "Invalid token")
+    if g["phase"] != "playing":
+        raise HTTPException(400, "Nelze odpovídat v této fázi")
+    if payload.round_index != g["current_round"]:
+        raise HTTPException(400, "Špatné kolo")
+    if g.get("round_locked"):
+        raise HTTPException(400, "Kolo je uzamčeno")
+    # Validate question
+    try:
+        q = g["rounds"][payload.round_index]["questions"][payload.question_index]
+    except (IndexError, KeyError):
+        raise HTTPException(400, "Neplatná otázka")
+    # Update or insert answer
+    answers = p.get("answers", [])
+    found = False
+    for a in answers:
+        if a["round_index"] == payload.round_index and a["question_index"] == payload.question_index:
+            a["answer"] = payload.answer
+            # reset grading if was graded (since they edited)
+            if q["type"] != "mc":
+                a["graded_correct"] = None
+            found = True
+            break
+    if not found:
+        answers.append({
+            "round_index": payload.round_index,
+            "question_index": payload.question_index,
+            "answer": payload.answer,
+            "graded_correct": None,
+        })
+    await db.games.update_one(
+        {"code": code, "players.id": p["id"]},
+        {"$set": {"players.$.answers": answers}}
+    )
+    return {"ok": True}
+
+@api_router.post("/games/{code}/host/start")
+async def host_start(code: str, payload: HostActionIn):
+    code = code.upper()
+    g = await get_game(code)
+    if payload.host_token != g["host_token"]:
+        raise HTTPException(401, "Not host")
+    if g["phase"] != "lobby":
+        raise HTTPException(400, "Hra už začala")
+    if not g.get("players"):
+        raise HTTPException(400, "Žádní hráči se nepřipojili")
+    await db.games.update_one({"code": code}, {"$set": {"phase": "playing", "current_round": 0, "current_question": 0, "round_locked": False}})
+    return {"ok": True}
+
+@api_router.post("/games/{code}/host/navigate")
+async def host_navigate(code: str, payload: HostNavigateIn):
+    code = code.upper()
+    g = await get_game(code)
+    if payload.host_token != g["host_token"]:
+        raise HTTPException(401, "Not host")
+    round_data = g["rounds"][g["current_round"]]
+    if payload.question_index < 0 or payload.question_index >= len(round_data["questions"]):
+        raise HTTPException(400, "Out of range")
+    await db.games.update_one({"code": code}, {"$set": {"current_question": payload.question_index}})
+    return {"ok": True}
+
+@api_router.post("/games/{code}/host/lock-round")
+async def host_lock_round(code: str, payload: HostActionIn):
+    code = code.upper()
+    g = await get_game(code)
+    if payload.host_token != g["host_token"]:
+        raise HTTPException(401, "Not host")
+    # Auto-grade MC. For non-mc answers, leave graded_correct as None for host to fill in.
+    round_idx = g["current_round"]
+    round_data = g["rounds"][round_idx]
+    for p in g["players"]:
+        for a in p.get("answers", []):
+            if a["round_index"] != round_idx:
+                continue
+            q = round_data["questions"][a["question_index"]]
+            if q["type"] == "mc":
+                a["graded_correct"] = (
+                    a.get("answer") is not None
+                    and q.get("correct") is not None
+                    and str(a["answer"]).strip().upper() == str(q["correct"]).strip().upper()
+                )
+    await db.games.update_one(
+        {"code": code},
+        {"$set": {"round_locked": True, "phase": "grading", "players": g["players"]}}
+    )
+    return {"ok": True}
+
+@api_router.post("/games/{code}/host/grade")
+async def host_grade(code: str, payload: GradeIn):
+    code = code.upper()
+    g = await get_game(code)
+    if payload.host_token != g["host_token"]:
+        raise HTTPException(401, "Not host")
+    p = next((p for p in g["players"] if p["id"] == payload.player_id), None)
+    if not p:
+        raise HTTPException(404, "Player not found")
+    # Find / create answer record (player may have left it blank)
+    a = next((a for a in p.get("answers", []) if a["round_index"] == payload.round_index and a["question_index"] == payload.question_index), None)
+    if not a:
+        a = {"round_index": payload.round_index, "question_index": payload.question_index, "answer": None, "graded_correct": payload.correct}
+        p.setdefault("answers", []).append(a)
+    else:
+        a["graded_correct"] = payload.correct
+    await db.games.update_one(
+        {"code": code, "players.id": p["id"]},
+        {"$set": {"players.$.answers": p["answers"]}}
+    )
+    return {"ok": True}
+
+@api_router.post("/games/{code}/host/show-results")
+async def host_show_results(code: str, payload: HostActionIn):
+    code = code.upper()
+    g = await get_game(code)
+    if payload.host_token != g["host_token"]:
+        raise HTTPException(401, "Not host")
+    round_idx = g["current_round"]
+    round_data = g["rounds"][round_idx]
+    # Compute round scores per player & accumulate total
+    for p in g["players"]:
+        ans_this_round = [a for a in p.get("answers", []) if a["round_index"] == round_idx]
+        score = score_mc(round_data, ans_this_round)
+        p.setdefault("round_scores", {})[str(round_idx)] = score
+        p["total_score"] = sum(p["round_scores"].values())
+    await db.games.update_one({"code": code}, {"$set": {"phase": "round_results", "players": g["players"]}})
+    return {"ok": True}
+
+@api_router.post("/games/{code}/host/next-round")
+async def host_next_round(code: str, payload: HostActionIn):
+    code = code.upper()
+    g = await get_game(code)
+    if payload.host_token != g["host_token"]:
+        raise HTTPException(401, "Not host")
+    if g["current_round"] + 1 >= len(g["rounds"]):
+        await db.games.update_one({"code": code}, {"$set": {"phase": "final"}})
+    else:
+        await db.games.update_one({"code": code}, {"$set": {
+            "phase": "playing",
+            "current_round": g["current_round"] + 1,
+            "current_question": 0,
+            "round_locked": False,
+        }})
+    return {"ok": True}
+
+@api_router.delete("/games/{code}")
+async def delete_game(code: str, host_token: str = Query(...)):
+    code = code.upper()
+    g = await get_game(code)
+    if host_token != g["host_token"]:
+        raise HTTPException(401, "Not host")
+    await db.games.delete_one({"code": code})
+    return {"ok": True}
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,11 +377,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")

@@ -1,0 +1,80 @@
+{
+  "title": "Pivní kvíz",
+  "rounds": [
+    {
+      "title": "Kolo 1 – Rozcvička",
+      "questions": [
+        { "type": "mc", "text": "Hlavní město České republiky?", "options": ["Brno", "Praha", "Ostrava", "Plzeň", "Olomouc"], "correct": "B" },
+        { "type": "mc", "text": "Kolik je 7 × 8?", "options": ["54", "56", "58", "64", "49"], "correct": "B" },
+        { "type": "open", "text": "Jméno autora knihy Babička.", "note": "Božena Němcová" },
+        { "type": "multi", "text": "Jmenuj 3 řeky v ČR.", "note": "Vltava, Labe, Morava, Sázava, Berounka..." },
+        { "type": "mc", "text": "Která planeta je nejblíže Slunci?", "options": ["Venuše", "Mars", "Merkur", "Země", "Jupiter"], "correct": "C" },
+        { "type": "open", "text": "Kdo napsal Romeo a Julii?", "note": "William Shakespeare" },
+        { "type": "mc", "text": "Chemická značka železa?", "options": ["Fe", "Au", "Ag", "Cu", "Fr"], "correct": "A" },
+        { "type": "multi", "text": "Vyjmenuj 3 státy sousedící s ČR.", "note": "Německo, Polsko, Slovensko, Rakousko" },
+        { "type": "mc", "text": "Kolik hráčů má fotbalové mužstvo na hřišti?", "options": ["9", "10", "11", "12", "13"], "correct": "C" },
+        { "type": "open", "text": "Hlavní město Slovenska?", "note": "Bratislava" }
+      ]
+    },
+    {
+      "title": "Kolo 2 – Historie",
+      "questions": [
+        { "type": "mc", "text": "Rok bitvy u Hradce Králové?", "options": ["1866", "1848", "1914", "1620", "1939"], "correct": "A" },
+        { "type": "open", "text": "Jméno prvního československého prezidenta.", "note": "T. G. Masaryk" },
+        { "type": "mc", "text": "Sametová revoluce proběhla v roce?", "options": ["1968", "1989", "1993", "1990", "1991"], "correct": "B" },
+        { "type": "multi", "text": "Jmenuj 3 husitské hejtmany.", "note": "Žižka, Prokop Holý, Mikuláš z Husi..." },
+        { "type": "open", "text": "Kdy začala druhá světová válka?", "note": "1. září 1939" },
+        { "type": "mc", "text": "Karel IV. byl korunován císařem v roce?", "options": ["1346", "1355", "1378", "1310", "1419"], "correct": "B" },
+        { "type": "open", "text": "Vzdor jakého panovníka skončila bitva na Bílé hoře?", "note": "Ferdinanda II." },
+        { "type": "multi", "text": "3 panovníci z rodu Lucemburků.", "note": "Jan, Karel IV., Václav IV., Zikmund" },
+        { "type": "mc", "text": "Kdo byl 'Otec národa'?", "options": ["Palacký", "Havlíček", "Tyl", "Mánes", "Smetana"], "correct": "A" },
+        { "type": "open", "text": "Jak se jmenoval první kosmonaut?", "note": "Jurij Gagarin" }
+      ]
+    },
+    {
+      "title": "Kolo 3 – Příroda",
+      "questions": [
+        { "type": "mc", "text": "Největší savec světa?", "options": ["Slon", "Plejtvák", "Žirafa", "Lední medvěd", "Kosatka"], "correct": "B" },
+        { "type": "open", "text": "Plyn který dýcháme nejvíc?", "note": "Dusík" },
+        { "type": "multi", "text": "3 šelmy žijící v ČR.", "note": "Liška, vlk, rys, medvěd..." },
+        { "type": "mc", "text": "Kolik kostí má dospělý člověk?", "options": ["106", "206", "306", "406", "150"], "correct": "B" },
+        { "type": "open", "text": "Nejvyšší hora ČR?", "note": "Sněžka" },
+        { "type": "mc", "text": "Co měří seismograf?", "options": ["Tlak", "Vítr", "Zemětřesení", "Vlhkost", "Sluneční záření"], "correct": "C" },
+        { "type": "multi", "text": "3 jehličnaté stromy.", "note": "Smrk, borovice, jedle, modřín..." },
+        { "type": "open", "text": "Největší pavouk?", "note": "Sklípkan goliáš" },
+        { "type": "mc", "text": "Kolik srdcí má chobotnice?", "options": ["1", "2", "3", "4", "5"], "correct": "C" },
+        { "type": "open", "text": "Co produkují včely?", "note": "Med" }
+      ]
+    },
+    {
+      "title": "Kolo 4 – Sport",
+      "questions": [
+        { "type": "mc", "text": "Kolik kol má Tour de France?", "options": ["18", "20", "21", "23", "25"], "correct": "C" },
+        { "type": "open", "text": "Slavná česká tenistka 90. let?", "note": "Martina Navrátilová" },
+        { "type": "multi", "text": "3 týmy NHL.", "note": "Boston, Detroit, NY Rangers..." },
+        { "type": "mc", "text": "Kolik bodů má touchdown v NFL?", "options": ["3", "6", "7", "8", "10"], "correct": "B" },
+        { "type": "open", "text": "Kdo je 'Karel Gott českého tenisu'?", "note": "Ivan Lendl / Jan Kodeš" },
+        { "type": "mc", "text": "Olympijské hry pořádané v roce 1972?", "options": ["Mnichov", "Mexiko", "Moskva", "Montreal", "Tokio"], "correct": "A" },
+        { "type": "multi", "text": "3 zlaté olympijské hry v hokeji vyhrály národní týmy z Evropy – které země?", "note": "Švédsko, Finsko, ČSR/CZE..." },
+        { "type": "open", "text": "Sportovní disciplína Romana Šebrleho?", "note": "Desetiboj" },
+        { "type": "mc", "text": "Standardní fotbalové hřiště je dlouhé přibližně?", "options": ["60-70 m", "80-90 m", "100-110 m", "120-130 m", "150 m"], "correct": "C" },
+        { "type": "open", "text": "Slavný brankář Domínik...?", "note": "Hašek" }
+      ]
+    },
+    {
+      "title": "Kolo 5 – Mix",
+      "questions": [
+        { "type": "mc", "text": "Tvůrce iPhonu?", "options": ["Bill Gates", "Steve Jobs", "Elon Musk", "Mark Zuckerberg", "Larry Page"], "correct": "B" },
+        { "type": "open", "text": "Hlavní hrdina knihy Pán prstenů, který nese prsten?", "note": "Frodo Pytlík" },
+        { "type": "multi", "text": "3 filmy režiséra Christophera Nolana.", "note": "Inception, Interstellar, Memento, Dunkirk, Oppenheimer..." },
+        { "type": "mc", "text": "Měna Japonska?", "options": ["Won", "Jen", "Juan", "Bath", "Rupie"], "correct": "B" },
+        { "type": "open", "text": "Z jaké země je čokoláda Toblerone?", "note": "Švýcarsko" },
+        { "type": "mc", "text": "Jaký je rok narození Mozarta?", "options": ["1750", "1756", "1770", "1791", "1732"], "correct": "B" },
+        { "type": "multi", "text": "3 hudebníci z kapely Beatles.", "note": "John, Paul, George, Ringo" },
+        { "type": "open", "text": "Hlavní město Austrálie?", "note": "Canberra" },
+        { "type": "mc", "text": "Programovací jazyk vytvořený Guidem van Rossumem?", "options": ["Ruby", "Python", "Java", "Go", "PHP"], "correct": "B" },
+        { "type": "open", "text": "Co znamená zkratka HTTP?", "note": "HyperText Transfer Protocol" }
+      ]
+    }
+  ]
+}
