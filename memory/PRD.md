@@ -29,6 +29,13 @@ User asked for a Godot/Windows app, but we built a **web app** (chosen by user) 
 - ✅ Sample quiz at `/app/sample-quiz.json` (real Czech trivia, 5 rounds × 10 questions)
 - ✅ Backend tested: 22/22 pytest tests pass for entire game lifecycle
 
+### Iteration 2 (Feb 2026)
+- ✅ Image attachments per question (`image` URL field in JSON/CSV) – displayed on host & player views
+- ✅ New question type `guess` (tipovací) – manual host grading with 0 / 1 / 2 b. buttons
+- ✅ `open` and `multi` grading expanded from binary to three-tier: 0 / 0,5 / 1 b. buttons
+- ✅ Backend refactored: `graded_correct: bool` replaced by `points: float` for fractional scoring
+- ✅ Czech-style score formatting (0,5 with comma) via `lib/format.js`
+
 ## Backlog (P0/P1/P2)
 - **P1**: Persist host session via host_token URL param so host can refresh without losing access.
 - **P1**: WebSocket upgrade for lower-latency live state (currently 1.5s polling)

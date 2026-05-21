@@ -18,8 +18,8 @@ export const hostNavigate = (code, host_token, question_index) =>
   api.post(`/games/${code}/host/navigate`, { host_token, question_index }).then((r) => r.data);
 export const hostLockRound = (code, host_token) =>
   api.post(`/games/${code}/host/lock-round`, { host_token }).then((r) => r.data);
-export const hostGrade = (code, host_token, player_id, round_index, question_index, correct) =>
-  api.post(`/games/${code}/host/grade`, { host_token, player_id, round_index, question_index, correct }).then((r) => r.data);
+export const hostGrade = (code, host_token, player_id, round_index, question_index, points) =>
+  api.post(`/games/${code}/host/grade`, { host_token, player_id, round_index, question_index, points }).then((r) => r.data);
 export const hostShowResults = (code, host_token) =>
   api.post(`/games/${code}/host/show-results`, { host_token }).then((r) => r.data);
 export const hostNextRound = (code, host_token) =>

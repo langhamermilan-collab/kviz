@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { getState, submitAnswer } from "@/lib/api";
+import { fmtPts } from "@/lib/format";
 import {
   ChevronLeft, ChevronRight, Loader2, Trophy, Home, Hourglass, Lock, Sparkles
 } from "lucide-react";
@@ -69,7 +70,7 @@ export default function PlayPage() {
           </div>
           <div className="text-right">
             <div className="text-xs font-bold uppercase tracking-wider text-[#4D4D4D]">Skóre</div>
-            <div className="mono font-bold text-2xl" data-testid="player-score">{me?.total_score ?? 0}</div>
+            <div className="mono font-bold text-2xl" data-testid="player-score">{fmtPts(me?.total_score ?? 0)}</div>
           </div>
         </div>
       </header>
@@ -144,6 +145,7 @@ const PlayerQuestion = ({ state, me, code, token, localQi, setLocalQi }) => {
   const locked = state.round_locked;
   const [draft, setDraft] = useState(""); // for open
   const [draftMulti, setDraftMulti] = useState(""); // for multi (comma separated)
+  const [draftGuess, setDraftGuess] = useState(""); // for guess
   const [saving, setSaving] = useState(false);
 
   // Sync drafts when question changes
@@ -152,6 +154,7 @@ const PlayerQuestion = ({ state, me, code, token, localQi, setLocalQi }) => {
     if (question.type === "multi") {
       setDraftMulti(Array.isArray(myAnswer) ? myAnswer.join(", ") : (typeof myAnswer === "string" ? myAnswer : ""));
     }
+    if (question.type === "guess") setDraftGuess(typeof myAnswer === "string" ? myAnswer : (myAnswer != null ? String(myAnswer) : ""));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qi, ri]);
 
@@ -205,9 +208,12 @@ const PlayerQuestion = ({ state, me, code, token, localQi, setLocalQi }) => {
 
       <div className="brutal-card space-y-5">
         <div className="text-xs font-bold uppercase tracking-wider text-[#4D4D4D]">
-          {question.type === "mc" ? "Vyber jednu možnost (a-e)" : question.type === "open" ? "Otevřená odpověď" : "Více odpovědí"}
+          {question.type === "mc" ? "Vyber jednu možnost (a-e)" : question.type === "open" ? "Otevřená odpověď" : question.type === "guess" ? "Tipovací otázka" : "Více odpovědí"}
         </div>
         <p className="text-xl md:text-2xl font-bold" data-testid="player-question-text">{question.text}</p>
+        {question.image && (
+          <img src={question.image} alt="" className="max-h-72 rounded-lg border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A]" data-testid="player-question-image" />
+        )}
 
         {question.type === "mc" && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3" data-testid="mc-options">
@@ -280,6 +286,27 @@ const PlayerQuestion = ({ state, me, code, token, localQi, setLocalQi }) => {
           </div>
         )}
 
+        {question.type === "guess" && (
+          <div className="space-y-2">
+            <input
+              type="text"
+              data-testid="guess-answer-input"
+              className="brutal-input w-full text-xl"
+              value={draftGuess}
+              onChange={(e) => setDraftGuess(e.target.value)}
+              onBlur={() => draftGuess !== (typeof myAnswer === "string" ? myAnswer : "") && save(draftGuess)}
+              disabled={locked}
+              placeholder="Tvůj tip…"
+            />
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#4D4D4D]">Hodnocení: 0 / 1 / 2 b. – určuje moderátor</span>
+              <button onClick={() => save(draftGuess)} disabled={locked || saving} className="brutal-btn bg-[#A6FFD3]" data-testid="guess-answer-save">
+                Uložit
+              </button>
+            </div>
+          </div>
+        )}
+
         {locked && (
           <div className="border-2 border-dashed border-[#1A1A1A] rounded-md bg-[#FFB703]/40 p-3 text-sm font-semibold flex items-center gap-2">
             <Lock className="w-4 h-4" /> Kolo je uzamčeno, odpovědi už nelze měnit.
@@ -307,8 +334,8 @@ const RoundResultsPlayer = ({ state, me }) => {
       <div className="brutal-card bg-[#A6FFD3] text-center">
         <Sparkles className="w-12 h-12 mx-auto mb-2" />
         <h2 className="heading text-3xl md:text-4xl">Kolo {ri + 1} dokončeno</h2>
-        <p className="mt-2">Tvé skóre v tomto kole: <strong className="mono text-xl">+{me?.round_scores?.[ri] || 0}</strong></p>
-        <p className="text-sm font-medium mt-1">Celkem: <strong>{me?.total_score || 0}</strong></p>
+        <p className="mt-2">Tvé skóre v tomto kole: <strong className="mono text-xl">+{fmtPts(me?.round_scores?.[ri] || 0)}</strong></p>
+        <p className="text-sm font-medium mt-1">Celkem: <strong>{fmtPts(me?.total_score || 0)}</strong></p>
       </div>
       <div className="brutal-card">
         <h3 className="heading text-xl mb-3">Žebříček po kole</h3>
@@ -319,7 +346,7 @@ const RoundResultsPlayer = ({ state, me }) => {
                 <span className="mono font-bold text-lg w-6">{i + 1}.</span>
                 <span className="font-bold">{p.nickname}</span>
               </div>
-              <span className="mono font-bold">{p.total_score}</span>
+              <span className="mono font-bold">{fmtPts(p.total_score)}</span>
             </div>
           ))}
         </div>
@@ -336,7 +363,7 @@ const FinalScreen = ({ state, me }) => {
       <div className="brutal-card bg-[#FFB703] text-center">
         <Trophy className="w-16 h-16 mx-auto mb-3" />
         <h2 className="heading text-4xl md:text-5xl">KONEC KVÍZU</h2>
-        <p className="mt-3 text-xl">Tvé umístění: <strong>{myRank}.</strong> · {me?.total_score} bodů</p>
+        <p className="mt-3 text-xl">Tvé umístění: <strong>{myRank}.</strong> · {fmtPts(me?.total_score)} bodů</p>
       </div>
       <div className="brutal-card">
         <h3 className="heading text-2xl mb-3">Finální žebříček</h3>
@@ -346,7 +373,7 @@ const FinalScreen = ({ state, me }) => {
               <span className="mono font-black text-2xl w-8">{i + 1}</span>
               <span className="font-black text-lg">{p.nickname}</span>
             </div>
-            <span className="mono font-bold text-xl">{p.total_score} b.</span>
+            <span className="mono font-bold text-xl">{fmtPts(p.total_score)} b.</span>
           </div>
         ))}
       </div>

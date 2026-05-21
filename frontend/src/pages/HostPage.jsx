@@ -5,6 +5,7 @@ import {
   getState, hostStart, hostNavigate, hostLockRound,
   hostGrade, hostShowResults, hostNextRound
 } from "@/lib/api";
+import { fmtPts } from "@/lib/format";
 import {
   ChevronLeft, ChevronRight, Lock, Trophy, ArrowRight,
   Check, X, Copy, Users, Loader2, Home
@@ -106,7 +107,7 @@ export default function HostPage() {
           <GradingPanel
             state={state}
             round={round}
-            onGrade={(playerId, ri, qi, correct) => act(() => hostGrade(code, hostToken, playerId, ri, qi, correct))}
+            onGrade={(playerId, ri, qi, points) => act(() => hostGrade(code, hostToken, playerId, ri, qi, points))}
             onShowResults={() => act(() => hostShowResults(code, hostToken))}
             busy={busy}
           />
@@ -232,9 +233,12 @@ const QuestionDisplay = ({ state, round, question, onPrev, onNext, onJump, onLoc
 
         <div className="border-t-2 border-dashed border-[#1A1A1A] pt-5">
           <div className="text-xs font-bold uppercase tracking-wider text-[#4D4D4D] mb-2">
-            {question.type === "mc" ? "Výběr a–e" : question.type === "open" ? "Otevřená" : "Více odpovědí"}
+            {question.type === "mc" ? "Výběr a–e" : question.type === "open" ? "Otevřená" : question.type === "guess" ? "Tipovací (0/1/2 b.)" : "Více odpovědí"}
           </div>
           <p className="text-xl md:text-2xl font-bold mb-4" data-testid="host-question-text">{question.text}</p>
+          {question.image && (
+            <img src={question.image} alt="" className="mb-4 max-h-72 rounded-lg border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A]" />
+          )}
           {question.type === "mc" && question.options && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {question.options.map((opt, i) => {
@@ -296,7 +300,7 @@ const GradingPanel = ({ state, round, onGrade, onShowResults, busy }) => {
   const allGraded = state.players.every((p) =>
     toGrade.every(({ qi }) => {
       const a = findAnswer(p, ri, qi);
-      return a && (a.graded_correct === true || a.graded_correct === false);
+      return a && typeof a.points === "number";
     })
   );
 
@@ -319,7 +323,7 @@ const GradingPanel = ({ state, round, onGrade, onShowResults, busy }) => {
               <div className="mt-3 grid grid-cols-2 md:grid-cols-3 gap-2">
                 {state.players.map((p) => {
                   const a = findAnswer(p, ri, qi);
-                  const ok = a?.graded_correct;
+                  const ok = a?.points === 1;
                   return (
                     <div key={p.id} className={`px-3 py-2 border-2 border-[#1A1A1A] rounded-md text-sm font-semibold ${ok ? "bg-[#A6FFD3]" : "bg-white"}`}>
                       {p.nickname}: {a?.answer ?? "—"} {ok ? "✓" : "✗"}
@@ -351,31 +355,34 @@ const GradingPanel = ({ state, round, onGrade, onShowResults, busy }) => {
                   {state.players.map((p) => {
                     const a = findAnswer(p, ri, qi);
                     const val = a?.answer;
-                    const status = a?.graded_correct;
+                    const pts = a?.points;
+                    const scale = q.type === "guess" ? [0, 1, 2] : [0, 0.5, 1];
+                    const fmt = (n) => (Number.isInteger(n) ? `${n}` : n.toString().replace(".", ","));
+                    const colorFor = (n) => {
+                      if (n === 0) return "bg-[#FF5C5C] text-white";
+                      const max = scale[scale.length - 1];
+                      if (n === max) return "bg-[#4CAF50] text-white";
+                      return "bg-[#FFB703]";
+                    };
                     return (
                       <tr key={p.id} className="border-b border-[#1A1A1A]/30 last:border-0">
-                        <td className="p-3 font-bold">{p.nickname}</td>
-                        <td className="p-3 font-medium whitespace-pre-wrap">
+                        <td className="p-3 font-bold align-top">{p.nickname}</td>
+                        <td className="p-3 font-medium whitespace-pre-wrap align-top">
                           {val == null || val === "" || (Array.isArray(val) && val.length === 0) ? <em className="text-[#4D4D4D]">— bez odpovědi —</em> : (Array.isArray(val) ? val.join(", ") : String(val))}
                         </td>
-                        <td className="p-3 text-right">
-                          <div className="inline-flex gap-2">
-                            <button
-                              onClick={() => onGrade(p.id, ri, qi, true)}
-                              disabled={busy}
-                              className={`px-3 py-1.5 border-2 border-[#1A1A1A] rounded-md font-bold text-xs ${status === true ? "bg-[#4CAF50] text-white" : "bg-white hover:bg-[#A6FFD3]"}`}
-                              data-testid={`grade-correct-${p.id}-${qi}`}
-                            >
-                              <Check className="w-4 h-4 inline" />
-                            </button>
-                            <button
-                              onClick={() => onGrade(p.id, ri, qi, false)}
-                              disabled={busy}
-                              className={`px-3 py-1.5 border-2 border-[#1A1A1A] rounded-md font-bold text-xs ${status === false ? "bg-[#FF5C5C] text-white" : "bg-white hover:bg-[#FFB703]"}`}
-                              data-testid={`grade-wrong-${p.id}-${qi}`}
-                            >
-                              <X className="w-4 h-4 inline" />
-                            </button>
+                        <td className="p-3 text-right align-top">
+                          <div className="inline-flex gap-1 flex-wrap justify-end">
+                            {scale.map((n) => (
+                              <button
+                                key={n}
+                                onClick={() => onGrade(p.id, ri, qi, n)}
+                                disabled={busy}
+                                className={`px-3 py-1.5 border-2 border-[#1A1A1A] rounded-md font-bold text-xs min-w-[44px] ${pts === n ? colorFor(n) : "bg-white hover:-translate-y-0.5"} transition-all`}
+                                data-testid={`grade-${fmt(n).replace(",", "-")}-${p.id}-${qi}`}
+                              >
+                                {fmt(n)} b.
+                              </button>
+                            ))}
                           </div>
                         </td>
                       </tr>
@@ -409,9 +416,9 @@ const RoundResults = ({ state, onNext, busy }) => {
                 <span className="font-bold">{p.nickname}</span>
               </div>
               <div className="flex items-center gap-4">
-                <span className="text-sm text-[#4D4D4D]">Celkem: <strong>{p.total_score}</strong></span>
+                <span className="text-sm text-[#4D4D4D]">Celkem: <strong>{fmtPts(p.total_score)}</strong></span>
                 <span className="mono font-bold text-2xl bg-[#A6FFD3] px-3 py-1 border-2 border-[#1A1A1A] rounded-md">
-                  +{p.round_scores?.[ri] || 0}
+                  +{fmtPts(p.round_scores?.[ri] || 0)}
                 </span>
               </div>
             </div>
@@ -443,7 +450,7 @@ const FinalResults = ({ state }) => {
                 <span className="mono font-black text-3xl">{i + 1}</span>
                 <span className="font-black text-xl">{p.nickname}</span>
               </div>
-              <span className="mono font-bold text-3xl">{p.total_score} b.</span>
+              <span className="mono font-bold text-3xl">{fmtPts(p.total_score)} b.</span>
             </div>
           );
         })}

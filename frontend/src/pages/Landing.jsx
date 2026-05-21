@@ -128,8 +128,10 @@ const CreateCard = ({ onCreated }) => {
       <details className="text-xs">
         <summary className="cursor-pointer font-bold uppercase tracking-wider text-[#4D4D4D]">Formát souborů</summary>
         <div className="mt-2 space-y-2">
-          <p><strong>JSON</strong>: {`{ "title": "...", "rounds": [{ "title": "Kolo 1", "questions": [{"type":"mc","text":"...","options":["A","B"],"correct":"A"}, {"type":"open","text":"..."}, {"type":"multi","text":"..."}] }] }`}</p>
-          <p><strong>CSV</strong>: <code>round,type,text,option_a,option_b,option_c,option_d,option_e,correct,note</code></p>
+          <p><strong>Typy otázek:</strong> <code>mc</code> (a–e, auto, 1 b.), <code>open</code> (host hodnotí 0 / 0,5 / 1 b.), <code>multi</code> (host hodnotí 0 / 0,5 / 1 b.), <code>guess</code> (tipovací, host hodnotí 0 / 1 / 2 b.)</p>
+          <p><strong>JSON</strong>: <code>{`{ "title": "...", "rounds": [{ "title": "Kolo 1", "questions": [{"type":"mc","text":"...","options":["A","B"],"correct":"A","image":"https://..."}, {"type":"open","text":"...","note":"správně"}, {"type":"multi","text":"..."}, {"type":"guess","text":"V jakém roce..."}] }] }`}</code></p>
+          <p><strong>CSV sloupce</strong>: <code>round,type,text,option_a,option_b,option_c,option_d,option_e,correct,note,image</code></p>
+          <p><strong>Obrázky</strong>: pole <code>image</code> musí být veřejná URL (např. odkaz z imgur.com nebo jakékoli hostované URL na .png/.jpg).</p>
         </div>
       </details>
     </div>
@@ -169,6 +171,8 @@ function parseCSV(text) {
     }
     const noteI = idx("note");
     if (noteI >= 0 && row[noteI]) q.note = row[noteI];
+    const imgI = idx("image");
+    if (imgI >= 0 && row[imgI]) q.image = row[imgI];
     if (!roundsMap[rnum]) roundsMap[rnum] = { title: `Kolo ${rnum}`, questions: [] };
     roundsMap[rnum].questions.push(q);
   }

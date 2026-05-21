@@ -25,11 +25,12 @@ api_router = APIRouter(prefix="/api")
 # ---------- Models ----------
 
 class QuestionIn(BaseModel):
-    type: Literal['mc', 'open', 'multi']
+    type: Literal['mc', 'open', 'multi', 'guess']
     text: str
     options: Optional[List[str]] = None  # for mc
     correct: Optional[str] = None  # for mc: 'A' | 'B' ...
     note: Optional[str] = None  # helper hint for host while grading (e.g. correct answer)
+    image: Optional[str] = None  # optional URL to image displayed with question
 
 class RoundIn(BaseModel):
     title: Optional[str] = None
@@ -60,7 +61,7 @@ class GradeIn(BaseModel):
     player_id: str
     round_index: int
     question_index: int
-    correct: bool
+    points: float  # 0, 0.5, 1 for open/multi; 0, 1, 2 for guess
 
 # ---------- Helpers ----------
 
@@ -83,19 +84,16 @@ def find_player(g: Dict[str, Any], token: str) -> Optional[Dict[str, Any]]:
             return p
     return None
 
-def score_mc(round_data, answers) -> int:
-    """answers: list of {qIdx: ..., answer: ..., graded_correct: bool|None}"""
-    score = 0
-    for qi, q in enumerate(round_data["questions"]):
-        a = next((a for a in answers if a["question_index"] == qi), None)
+def score_round(round_data, answers) -> float:
+    """Sum points across all answered questions in a round."""
+    score = 0.0
+    for _qi, _q in enumerate(round_data["questions"]):
+        a = next((a for a in answers if a["question_index"] == _qi), None)
         if not a:
             continue
-        if q["type"] == "mc":
-            if a.get("answer") and q.get("correct") and str(a["answer"]).strip().upper() == str(q["correct"]).strip().upper():
-                score += 1
-        else:
-            if a.get("graded_correct") is True:
-                score += 1
+        pts = a.get("points")
+        if isinstance(pts, (int, float)):
+            score += float(pts)
     return score
 
 def public_state(g: Dict[str, Any], for_host: bool, requester_player_id: Optional[str] = None) -> Dict[str, Any]:
@@ -117,6 +115,7 @@ def public_state(g: Dict[str, Any], for_host: bool, requester_player_id: Optiona
                         "type": q["type"],
                         "text": q["text"],
                         "options": q.get("options"),
+                        "image": q.get("image"),
                         # never expose 'correct' or 'note' to players. host gets full data.
                         **({"correct": q.get("correct"), "note": q.get("note")} if for_host else {}),
                     }
@@ -235,7 +234,7 @@ async def submit_answer(code: str, payload: AnswerIn):
             a["answer"] = payload.answer
             # reset grading if was graded (since they edited)
             if q["type"] != "mc":
-                a["graded_correct"] = None
+                a["points"] = None
             found = True
             break
     if not found:
@@ -243,7 +242,7 @@ async def submit_answer(code: str, payload: AnswerIn):
             "round_index": payload.round_index,
             "question_index": payload.question_index,
             "answer": payload.answer,
-            "graded_correct": None,
+            "points": None,
         })
     await db.games.update_one(
         {"code": code, "players.id": p["id"]},
@@ -291,11 +290,12 @@ async def host_lock_round(code: str, payload: HostActionIn):
                 continue
             q = round_data["questions"][a["question_index"]]
             if q["type"] == "mc":
-                a["graded_correct"] = (
+                is_correct = (
                     a.get("answer") is not None
                     and q.get("correct") is not None
                     and str(a["answer"]).strip().upper() == str(q["correct"]).strip().upper()
                 )
+                a["points"] = 1.0 if is_correct else 0.0
     await db.games.update_one(
         {"code": code},
         {"$set": {"round_locked": True, "phase": "grading", "players": g["players"]}}
@@ -314,10 +314,10 @@ async def host_grade(code: str, payload: GradeIn):
     # Find / create answer record (player may have left it blank)
     a = next((a for a in p.get("answers", []) if a["round_index"] == payload.round_index and a["question_index"] == payload.question_index), None)
     if not a:
-        a = {"round_index": payload.round_index, "question_index": payload.question_index, "answer": None, "graded_correct": payload.correct}
+        a = {"round_index": payload.round_index, "question_index": payload.question_index, "answer": None, "points": payload.points}
         p.setdefault("answers", []).append(a)
     else:
-        a["graded_correct"] = payload.correct
+        a["points"] = payload.points
     await db.games.update_one(
         {"code": code, "players.id": p["id"]},
         {"$set": {"players.$.answers": p["answers"]}}
@@ -335,7 +335,7 @@ async def host_show_results(code: str, payload: HostActionIn):
     # Compute round scores per player & accumulate total
     for p in g["players"]:
         ans_this_round = [a for a in p.get("answers", []) if a["round_index"] == round_idx]
-        score = score_mc(round_data, ans_this_round)
+        score = score_round(round_data, ans_this_round)
         p.setdefault("round_scores", {})[str(round_idx)] = score
         p["total_score"] = sum(p["round_scores"].values())
     await db.games.update_one({"code": code}, {"$set": {"phase": "round_results", "players": g["players"]}})
