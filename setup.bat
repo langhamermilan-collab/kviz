@@ -58,9 +58,18 @@ if not exist venv (
 echo   Aktivuji venv a instaluji zavislosti...
 call venv\Scripts\activate.bat
 pip install --upgrade pip >nul
-pip install -r requirements.txt
+if exist requirements-local.txt (
+  pip install -r requirements-local.txt
+) else (
+  pip install -r requirements.txt
+)
 if errorlevel 1 (
   echo [CHYBA] Instalace Python zavislosti selhala.
+  echo.
+  echo Mozne reseny:
+  echo   1) Zkontroluj, ze mas Python 3.10-3.13 (prikaz: python --version)
+  echo   2) Smaz slozku backend\venv a spust setup.bat znovu
+  echo   3) Zkus rucne: cd backend, venv\Scripts\activate, pip install fastapi uvicorn motor pydantic python-dotenv
   pause
   exit /b 1
 )
